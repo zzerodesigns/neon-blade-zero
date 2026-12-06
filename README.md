@@ -4,7 +4,7 @@
   </a>
 </div>
 
-<div align="right"><sub><a href="https://ai.studio/apps/200f290d-ca1c-408a-a930-c7038b93561e">Developed with AI Studio</a></sub></div>
+<div align="right"><sub><a href="https://ai.studio/apps/fe623604-c55f-43be-80b6-f2e1c92461de">Developed with AI Studio</a></sub></div>
 
 # NEON BLADE: Melee Arena
 
@@ -53,12 +53,12 @@ When running via a URL (GitHub Pages or AI Studio), the browser often throttles 
 *   **Hybrid SAT Collision & Continuous Collision Detection (CCD):** Features a custom Separating Axis Theorem (SAT) collision solver backed by continuous swept-sphere verification. Prevents high-velocity tunneling across boxes, sloped ramps, trapezoids, rotated obstacles, hollow cylinders, and polyhedra.
 *   **Procedural Character Animation & Dynamic Posture:** The holographic player avatar features responsive kinematics with speed-adaptive sprint diving, strafe banking, jump-crouch anticipation, and smooth lean transitions tuned for tactile control feedback.
 *   **Kinematic Platform Simulation:** Supports real-time moving, sweeping, and rotating platforms (`MovingPlatform`) with dynamic matrix and bounding-box synchronization.
-*   **Procedural GLSL Shaders & Crescent Slashes:** Custom GLSL shaders render the entire environment and combat FX on the GPU—featuring 3D crescent moon slash ribbons with fading arc shaders, optional binary glitch matrix overlays, coordinate-mapped triplanar floor materials, constant-width obstacle edge detection, and aerodynamic weather billboarding.
+*   **Procedural GLSL Shaders, GGX Surfaces & Hybrid Shadows:** Custom GLSL shaders render the entire environment and combat FX on the GPU—featuring a 2-cascade hybrid shadow pipeline (real-time follow-cam near cascade + `4096×4096` static arena shadow map with optional Bayer halftone dithering), procedural PMREM sky IBL caching, GGX floor and obstacle reflectiveness, 3D crescent moon slash ribbons, optional binary glitch overlays, triplanar coordinate-mapped floors, and aerodynamic weather billboarding.
 *   **Integrated Third-Person Action Camera:** An over-the-shoulder action camera ('3' key toggle) with collision-aware raycasting and a customizable holographic player avatar, decoupled from physical collision volumes to ensure zero physics interference.
 *   **Dynamic Audio Synthesis:** Zero external audio asset overhead (no `.mp3` or `.wav` files). All sound effects—including sword slashes, dashes, mechanical teleports, stasis fields, and interface tones—are synthesized dynamically in the browser using the Web Audio API.
 *   **Theme-Specific Skyboxes:** A camera-tracking skybox sphere runs localized shaders to render real-time cosmic nebulas, synthwave sunsets with wireframe scanlines, drifting dawn clouds, and eerie moonlit silhouettes.
-*   **Autoplay AI System & Scoped EchoBots:** Powered by a unified decision framework (managing target tracking, fatigue meters, and trajectory math) that governs both the player’s Neural Override Autoplay and enemy **EchoBot** agents. EchoBots operate through a context-scoping manager, executing wall-sprints, blink-teleports, and multi-charge gadget bursts.
-*   **Unified Boot Configuration & Persistent Preferences:** A centralized `BOOT_SETTINGS` architecture synchronizes release notices, app titles, and default configurations, with automatic `localStorage` persistence (`nb_settings_v1`) saving visual themes, maps, movement modes, and gadget loadouts across sessions.
+*   **Autoplay AI System & Scoped EchoBots:** Powered by a unified decision framework (frontier scouting, 3D Impulse windup planning, target tracking, and trajectory math) that governs both the player’s Neural Override Autoplay and rival **EchoBot** agents. EchoBots operate through a context-scoping manager with full Player combat parity—executing wall-sprints, counter-blinks, revive shields, and predicted gadget throws.
+*   **Unified Boot Configuration & Persistent Preferences:** A centralized `BOOT_SETTINGS` architecture synchronizes release notices, app titles, and default configurations, with automatic `localStorage` persistence (`nb_settings_v1`) saving visual themes, lighting/shadow styles, maps, movement modes, and gadget loadouts across sessions.
 
 ---
 
@@ -93,8 +93,8 @@ Neon Blade features **12 playable maps** organized across **5 master map categor
 | **TITAN** | 2000m | 150 Bots | **Colossal Open Battlefield:** Massive scale battlefield optimized for high-velocity traversal, long-range teleport routing, and massive multi-bot skirmishes. |
 | <div align="right">**TITAN_EX**</div> | 2000m | 150 Bots | **Massive Traversal Coliseum:** Combines Titan's colossal scale with ascending spiral parkour rings and continuous curved wall-runs. |
 | **MAZE** | 400m | 25 Bots | **2D Neon Labyrinth:** Procedural labyrinth generated via recursive backtracking with 18m high neon walls and vertical jump pads. |
-| <div align="right">**3D_MAZE**</div> | 400m | 52 Bots | **Multi-Story 3D Cube:** Complex multi-tiered 3D cubic maze spanning 5 vertical layers ($10 \times 10 \times 5$ cells) connected by directional thrust pads and vertical jump pads. |
 | <div align="right">**LABYRINTH**</div> | 1200m | 75 Bots | **Colossal Mega-Maze:** Giant maze layout with 40m high towering walls designed for claustrophobic navigation and aerial vantage jumps. |
+| <div align="right">**3D_MAZE**</div> | 400m | 52 Bots | **Multi-Story 3D Cube:** Complex multi-tiered 3D cubic maze spanning 5 vertical layers ($10 \times 10 \times 5$ cells) connected by directional thrust pads and vertical jump pads. |
 
 ---
 
@@ -114,7 +114,7 @@ Neon Blade features **12 playable maps** organized across **5 master map categor
 | **Right Click** | Lock / Charge | Lock Teleport destination in Q-Aim mode; hold to charge Dash impulse power |
 | **CapsLock** | Toggle Blaze | Toggle passive skill: ignites slides into fire trails, adds homing embers to slashes, detonates grenades |
 | **3** | Toggle Camera | Switch between First-Person and Over-the-Shoulder Third-Person perspective |
-| **T** | Cycle Theme | Cycle visual themes (**Light**, **Dark**, **Neon**, **Halloween**) |
+| **T** | Cycle Theme | Cycle visual themes (**Light**, **Halloween**, **Dark**, **Neon**) |
 | **M** | Toggle Minimap | Toggle tactical minimap overlay with speed-based dynamic zoom |
 | **G** | Quick-Warp Gym | Instant warp to the GYM / MEGA_GYM testing facility |
 | **auto** | Cinematic / AI | Type `auto` in-game to toggle Neural Override Autoplay and Cinematic Mode letterboxing |
@@ -122,7 +122,7 @@ Neon Blade features **12 playable maps** organized across **5 master map categor
 
 ---
 
-## 📜 Milestone Highlights (v48.8.8 → v49.5.0)
+## 📜 Milestone Highlights (v48.8.8 → v49.7.6)
 
 *   **v48.8.8 - Third-Person Action Camera & Crescent Slash Shaders:** Added the over-the-shoulder action camera with collision-aware raycasting and theme-adaptive holographic avatar shaders, procedural 3D crescent moon ribbon slashes with arc-fading GPU shaders, experimental traversal arenas (`ARENA_EX`, `TITAN_EX`), and standardized player/bot ragdoll death sequences.
 *   **v48.9.0 - Dash Ability & Mobility Cycling:** Integrated Dash into the Q mobility slot with instant impulse blasts, hold-to-charge mechanics, and loadout cycling.
@@ -142,6 +142,12 @@ Neon Blade features **12 playable maps** organized across **5 master map categor
 *   **v49.4.9 - Refined Portal & Jump Pad Placement:** Integrated precision-placed jump pads and directional portal pairs with rotational symmetry and seamless velocity redirection.
 *   **v49.5.0 (WIP Builds) - Procedural Animation & Matter Ballistics:** Developed adaptive character posture smoothing (`animLerpRate`), tactical sprint dive and strafe banking, jump-crouch anticipation, high-speed aerial slide buffering, and decoupled physical matter ballistics from camera raycasts.
 *   **v49.5.0 - Universal Sliding Mechanics:** Comprehensive traversal overhaul delivering seamless momentum conservation, natural flight arcs, and unified velocity preservation across all surfaces (floors, slopes, walls, and ceilings).
+*   **v49.6.0 - True Universal Sliding:** Hardened slope adherence, wedge seam stability, and unintended ceiling slide guards (`v49.5.1–v49.5.2b`), unified third-person slide posture and ceiling transition smoothing, added grounded wall-graze protection, single-pass JumpPad triggers, and the live `SPD` speedometer HUD.
+*   **v49.7.0 - Autoplay AI Overhaul I:** Rebuilt autonomous navigation and combat pacing with natural camera turns, wall-slide/wall-jump traversal, stamina-aware sprint/crouch logic, deliberate multi-jumps, and upfront GPU shader/VAO pre-compilation to remove first-use hitches.
+*   **v49.7.1 - Autoplay AI Overhaul II:** Added open-space frontier scouting, shoulder-width corner clearance, loop-anchor breaking, full-duration power sliding, high-vantage exploration, live teleport preview alignment, counter-blink chasing, steered Impulse gap-closing, and LOS-verified JumpPad/Portal routing.
+*   **v49.7.2 - Autoplay AI Overhaul III & Combat Parity:** Unified full-3D Impulse trajectory windup planning, momentum-aware launches/reversals, staggered fall-breaking, and full Player/EchoBot combat parity (Golden Blessing, up to 3 extra lives, 3s revive shields, Winner Takes All, and predicted gadget throws).
+*   **v49.7.5 - Hybrid Shadow & Visual Fidelity Update:** Introduced the 2-cascade hybrid shadow pipeline (near follow-cam cascade + baked far static shadow map), procedural PMREM sky IBL radiance caching, and Bayer halftone shadow dithering.
+*   **v49.7.6 - Surface Polish & Shadow Continuity Update:** Upgraded baked far shadows to `4096×4096` with continuous 4×4 box PCF and grazing-angle acne guards, restored GGX floor reflectiveness and finer grids with per-block roughness variation in Dark and Halloween, added the `+ LIGHTING/SHADOW` settings toggle next to Brightness, and updated theme cycling to Light → Halloween → Dark → Neon.
 
 ---
 

@@ -12,17 +12,12 @@
 
 ## 📝 playtest observations & implementation notes
 *   **Twin Citadels Map Implementation:** Structured and placed all 107 arena blocks into a symmetrical dual-citadel arena featuring elevated fortress courtyards (Y=22), towering high bastions (Y=48), central chasm tactical cover, a suspended Great Sky Bridge (Y=36-40), and stepped perimeter parkour routes along the east and west boundaries. Full collision detection, portal, jump pad, and AI bot spawning support active.
-
-*   **EchoBot Context Redirection:** The virtual scoping context manager is highly effective, allowing EchoBots to seamlessly execute player-level logic like wall-sprinting, blink teleports, and gadget aiming using the same code engines as standard controllers.
+*   **EchoBot Context Redirection & Parity:** The virtual scoping context manager is highly effective, allowing EchoBots to seamlessly execute player-level logic like wall-sprinting, counter-blinks, 3D Impulse launches, revive shields, and Golden Blessing charges under the exact same ruleset as the player.
+*   **Autoplay AI Navigation Maturity:** Frontier scouting, loop-anchor breaking, natural turn smoothing, and the unified 3D Impulse solver eliminated robotic twitchiness and wall-whip camera snapping while turning Autoplay into an assertive aerial/wall-sprint combatant.
 *   **Rigid-Body Ragdoll Weight:** The transition to full 8-vertex rigid-body ragdoll simulations on death gives combat outcomes a substantial mechanical weight. Lock-on tumbling cameras and low-velocity stillness checks ensure visual fidelity while conserving processing overhead once bodies settle.
+*   **Hybrid Shadow & Material Continuity:** Combining a follow-cam near shadow cascade (`±64m`, `PCFSoftShadowMap`, `bias: -0.00006`, `normalBias: 0.015`) with a `4096×4096` continuous 4×4 box-filtered static far shadow map eliminates wavy distant borders, corner-ramp grazing acne, and near-frustum tower shadow fadeout while keeping character floor contact grounded. GGX specular/Fresnel floor reflectiveness and 50/50 per-block finish variation establish distinct surface feel across Light, Halloween, Dark, and Neon.
 *   **Tactile Physics Integration:** The shift to continuous collision detection (CCD) naturally fixed high-speed geometry clipping and created a strong "battering ram" feel. Combined with rigid-body ragdoll tumbling, the simulation possesses significantly more physical weight.
-*   **Neural Override Utility:** The Autoplay system is functional but "utilitarian." It moves with purpose but lacks the high-speed verticality and "flair" of a human player.
-*   **Spatial Awareness Success:** The addition of `checkGapForward` and `checkWallForward` has significantly reduced the AI's tendency to fall off platforms or run mindlessly into walls.
-*   **Gadget Utility:** Impulse is now a core part of AI traversal, used effectively to launch away from danger or toward targets, though frequency could still be higher.
-*   **UI Aesthetic Standard:** The "liquid glass" style (backdrop-filter blur, semi-transparent backgrounds, rounded corners, subtle drop shadows) is now the established standard for all UI elements (settings, messages, buttons) to ensure readability against bright backgrounds without visual clutter.
-*   **Collision Edge Cases (Resolved):** High-speed sliding into OBB ramps no longer pushes the player through the floor. Ground-checks reliably ignore downward-pointing normals from the "underground" faces of ramps, forcing the physics engine to resolve movement upward along the slope.
-*   **OBB Sliding Friction & Slopes (Optimized):** The "sandpaper" friction effect against rotated objects has been completely resolved via Unified Horizontal Resolution. Sliding across angled surfaces and walls is now smooth in all directions, and the new ground-snapping mechanic reliably prevents bouncing on steep downhill descents.
-*   **Zero-Allocation Performance:** The migration to global scratchpads has effectively eliminated garbage collection spikes during high-frequency combat, maintaining a stable 60 FPS even with multiple active entities.
+*   **Zero-Allocation & Startup Smoothness:** Global scratchpads combined with upfront GPU shader/VAO pre-compilation and pool warm-up keep combat hitches near zero on first ability use.
 
 ## 🎯 current priorities
 *   [ ] **Address Ramp Snapping & Teleport Logic:** Fix the Under-mesh logic trapping players in OBB ramps, and refine teleport raycasting to handle floor undersides as ceilings.
@@ -68,6 +63,10 @@
 *   **Synthesized Melodies:** Integrate procedural Web Audio API melodies as easter eggs or ambient tracks.
 
 ## ✅ recently completed concepts
+- [x] **Surface Polish, Material Variation & Shadow Continuity (v49.7.6):** Upgraded far static shadows to `4096×4096` continuous 4×4 box PCF, eliminated near-cascade distant-shadow fadeout and corner-ramp grazing acne while restoring flush floor-contact bias, restored `v46.0` floor reflectiveness and finer grids, added 50/50 Dark/Halloween block finish variation, integrated the `+ LIGHTING/SHADOW` settings toggle beside Brightness, and reordered theme cycling to Light → Halloween → Dark → Neon.
+- [x] **Hybrid 2-Cascade Shadow Pipeline & PMREM Sky IBL (v49.7.5):** Added a 2-cascade shadow pipeline pairing a follow-cam real-time near frustum with a baked static arena shadow target, cached PMREM sky IBL radiance on theme switches, and stylized Bayer halftone shadow edge dithering.
+- [x] **Autoplay AI Overhaul I–III & EchoBot Parity (v49.7.0 - v49.7.2):** Rebuilt AI traversal and combat with natural smoothed turns, wall-slide/wall-jump pathing, open-space frontier scouting, loop-anchor breaking, high-vantage exploration, unified 3D Impulse trajectory windup planning, upfront GPU shader/VAO pre-compilation, and shared Player/EchoBot combat parity (Golden Blessing, up to 3 extra lives, 3.0s revive shields, Winner Takes All, and predicted gadget throws).
+- [x] **True Universal Sliding & Traversal Stabilization (v49.5.1 - v49.6.0):** Resolved steep slope/seam jitter, wedge conflicts, and unintended ceiling slide triggers; unified third-person slide posture and ceiling transition smoothing; added grounded wall-graze protection, single-pass JumpPad triggering, and the live `SPD` HUD readout.
 - [x] **Universal Sliding Mechanics & Posture Animation (v49.5.0):** Overhauled sliding physics with universal momentum conservation across floors, slopes, walls, ceilings, and aerial glides. Developed procedural character posture smoothing, tactical sprint diving, strafe banking, jump-crouch anticipation, aerial slide buffering, and decoupled physical matter ballistics.
 - [x] **Unified Boot Configuration & Settings Persistence (v49.4.8 - v49.4.9):** Consolidated engine initialization under `BOOT_SETTINGS` with synchronous DOM hydration, interactive release notice tooltips, `localStorage` persistence (`nb_settings_v1`) for themes, maps, movement modes, and loadouts, alongside rotationally symmetric portals and jump pads.
 - [x] **Leaf Aerodynamics Continuum Engine (v49.4.3):** Synthesized calm atmospheric drifting with dynamic glider sweeps into a continuous energy spectrum ($E \in [0, 1]$), governing multi-frequency trigonometric leaf and snow particle flutter.
@@ -86,6 +85,31 @@
 - [ ] **Decoupled IPC Engine (Neural Shadow Core):** Attempted to split the 3D engine and physics into a Dedicated Web Worker with `SharedArrayBuffer` synchronization. Successfully implemented the logic but encountered insurmountable "silent crashes" in hosted environments lack cross-origin isolation headers. Shelved in v48.7.0 (Restored).
 
 ## 📖 version history / patch notes
+
+### v49.7.6 - Surface Polish & Shadow Continuity Update
+*   **Continuous `4096×4096` Hybrid Shadows & Contact Grounding:** Replaced far-shadow filtering with a `4096×4096` continuous 4×4 box PCF, expanded the follow-cam near frustum to `±64m`, and refined near/far cascade blending (`farEdgeTrimmed`) so distant tower shadows stay visible as you approach while near borders stay crisp and straight. Added pre-dither grazing-angle (`N·L`) self-shadow fadeout to eliminate corner-ramp acne stripes and restored `v49.7.5` `dirLight` biases (`bias: -0.00006`, `normalBias: 0.015`, `-150..650`) for flush character floor contact.
+*   **Floor Reflectiveness, Emissive Restraint & Per-Block Variation:** Restored `v46.0`-inspired GGX specular and Fresnel floor reflectiveness with finer grid lines across Light, Dark, and Neon floors while toning down Neon and Dark floor emissiveness. Added a 50/50 per-block surface variation so half of Dark blocks gain higher specular sheen (`u_reflBoost`) and half of Halloween blocks use a rougher matte finish (`extraRough`), paired with richer randomized pumpkin tones and deeper Halloween fog.
+*   **Lighting/Shadow Controls & Theme Cycle Order:** Added the `+ LIGHTING/SHADOW` hover dropdown directly alongside the shortened Brightness slider (`HALFTONE DITHER` vs. `CRISP SOLID`) and reordered `toggleTheme()` cycling to **Light → Halloween → Dark → Neon**.
+
+### v49.7.5 - Hybrid Shadow & Visual Fidelity Update
+*   **2-Cascade Hybrid Shadow Pipeline:** Paired a real-time follow-cam near shadow frustum (`dirLight`, `PCFSoftShadowMap`) with a one-time baked static arena shadow map (`staticShadowTarget`) and zero-allocation shadow camera tracking.
+*   **PMREM Sky IBL & Halftone Edge Dithering:** Added procedural skybox PMREM radiance caching on theme changes and Bayer 4×4 halftone shadow dithering.
+
+### v49.7.2 - Autoplay AI Overhaul III & Combat Parity
+*   **Unified Full-3D Impulse Solver:** Added per-tick windup angle planning for momentum-aware launches, jukes, reversals, staggered fall-breaking, smooth slope slides, and jitter-free air control.
+*   **Shared Player/EchoBot Combat Parity:** Synchronized Golden Blessing charges (6-miss cap), up to 3 extra lives, 3.0s revive invulnerability shields (`resurrectShieldTimer` with helix visuals), Winner Takes All score siphoning, predicted gadget throws, and separate traversal vs. combat Q teleports.
+
+### v49.7.1 - Autoplay AI Overhaul II
+*   **Frontier Scouting & Route Intelligence:** Added open-space frontier candidate scouting with shoulder-width corner clearance, loop-anchor breaking, full-duration power sliding, and periodic high-vantage vertical exploration.
+*   **Mobility Precision:** Aligned live Q teleport landing previews on elevated platforms, added reactive counter-blink enemy chasing, steered Impulse gap-closing, and enforced LOS checks on JumpPad and Portal routing.
+
+### v49.7.0 - Autoplay AI Overhaul I
+*   **Autonomous Traversal & Pacing Rebuild:** Replaced snapped turns with natural camera smoothing; added active wall-slide/wall-jump pathing, stamina-aware sprinting and crouching, deliberate multi-jumps, wall-contact camera-whip fixes, and sprint/animation stabilization.
+*   **Upfront GPU Pre-Compilation:** Added initial shader/VAO pre-compilation and object pool warm-up to eliminate first-use action stutters.
+
+### v49.6.0 - True Universal Sliding (`v49.5.1` – `v49.6.0`)
+*   **Edge-Case Hardening (`v49.5.1` – `v49.5.2b`):** Eliminated steep-slope adherence jitter, floor/ramp seam micro-bounces, wedge geometry conflicts, and unintended ceiling slide locks.
+*   **Posture, Trails & Speedometer HUD (`v49.6.0`):** Unified third-person character lean across all surfaces, smoothed ceiling transition snaps, anchored airborne trails cleanly, feathered slide/audio fadeouts, protected grounded wall-grazes, enforced single-pass JumpPad triggers, and added the live `SPD` HUD readout under Developer Options.
 
 ### v49.5.0 - Universal Sliding Mechanics
 *   **Universal Momentum Conservation:** Re-engineered traversal physics to eliminate artificial velocity damping when transitioning between surfaces. Sliding preserves tangent velocity and kinetic energy seamlessly across floors, angled slopes, vertical walls, inverted ceilings, and aerial glides.
