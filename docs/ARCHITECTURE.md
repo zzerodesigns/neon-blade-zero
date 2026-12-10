@@ -1,5 +1,5 @@
 # neon blade: engine architecture
-**Engine State for: v49.5.0 ("Universal Sliding Mechanics")**
+**Engine State for: v49.7.7 ("Shadow Precision, Instancing & Surface Contact")**
 
 > **ATTENTION FUTURE AGENTS:** This document is the absolute source of truth for the Neon Blade engine. Read this before modifying core systems. The core project is a strict **single-file application** (`index.html`) served via a minimalist **Vite** pipeline. Do not create external scripts or stylesheets.
 
@@ -32,13 +32,13 @@
 Custom kinematic physics engine operating with zero external physics library dependencies.
 *   `SpatialHashGrid`: A 2D (X/Z) grid using integer keys for zero-allocation spatial queries. The performance backbone for environmental collision detection.
 *   `physicsStep`: Core movement, gravity, surface resolution, and momentum integration in `PlayerController` and `Enemy`.
-*   **Separating Axis Theorem (SAT):** Resolves Oriented Bounding Box (OBB) collisions for rotated crates, sloped ramps, velodrome banks, hollow cylinders, moving platforms, and polyhedra.
+*   **Separating Axis Theorem (SAT) & Posture-Synced `playerOBB`:** Resolves Oriented Bounding Box (OBB) collisions for rotated crates, sloped ramps, trapezoids, velodrome banks, hollow cylinders, moving platforms, and polyhedra. Overhead/ceiling contacts are resolved against a leaned `playerOBB` (`testColliderVsPlayerOBB`, supporting custom cylinder and polyhedron `intersectsOBB` solvers) so character clearance matches third-person posture pitch/roll, while `cornerMargin` overhang subtraction keeps bottom-centers flush on standalone sloped faces.
 *   **Continuous Collision Detection (CCD):** Swept collision checks eliminate tunneling during high-velocity player-bot contacts and thin geometry penetrations.
 *   **Universal Sliding Mechanics:**
     *   *Universal Momentum Conservation:* Preserves tangent velocity and kinetic energy seamlessly when transitioning across floors, slopes, walls, ceilings, and open air without artificial velocity zeroing.
     *   *Dynamic Slope Traversal:* Downhill slopes apply tangential gravitational acceleration for exponential speed building; uphill slides convert kinetic energy into climbing momentum with proportional friction decay.
-    *   *Sub-step Ground Snapping:* Ground probes secure players to steep declines, preventing micro-bounces and airborne detachment at high velocities.
-    *   *Lateral Wall & Ceiling Dynamics:* Sliding into vertical surfaces engages dynamic wall contact with a 30% gravity reduction for horizontal wall-runs and vertical climbs. Inverted surface normals redirect momentum along ceilings and angled overhangs.
+    *   *Sub-step Ground & Ceiling Adherence:* Ground probes (`STEEP-SLOPE ADHERENCE`) and tilted ceiling probes (`CEILING-SLOPE ADHERENCE` via `_ceilSnapOBB`) keep players adhered to steep declines and angled overhang undersides down to floor contact, preventing micro-bounces and premature drop-offs.
+    *   *Unified Corner-Wedge, V-Valley & Grounded Ceiling Resolution:* Grounded ceiling hits project their push-out normal onto the supporting `groundNormal` tangent plane (with floor-level horizontal clamping when pinched below) and block upward slope climb when pinched overhead (`hasCeilingPinch`), preserving smooth momentum-consistent gliding along floor/slope-to-ceiling seams without tunneling. When wedged horizontally between opposing upward slopes or lateral walls (`isSlopeWedge` / `wasInSlopeWedge`), `physicsStep` widens the spatial query by `0.08m` horizontally for frame-to-frame continuity, executes 3 static resolution passes with `cornerMargin = 0`, suppresses lateral wall-slide/sprint takeover, and sets `groundNormal` to the normalized sum of participating upward slope normals (`_wedgeSumNormal`) so neither opposing face submerges the hitbox or tilts `playerVisualMesh` sideways into the opposite ramp.
     *   *Aerial Slide Buffer:* Launching off ramps or platforms preserves crouched posture and surface velocity in mid-air, producing natural parabolic flight arcs that seamlessly transition back into ground slides upon touchdown.
 *   **Motion Stabilization (`dtHistory`):** Uses a 4-sample rolling frame-delta buffer to eliminate high-speed translation judder and camera micro-stutters.
 *   **Unified Rigid-Body Ragdoll Physics:** Both player and enemy bots utilize an 8-vertex impulse-based rigid-body ragdoll simulation upon death. Accurately calibrated 1.8m height box (0.9m center offset) prevents subterranean clipping. Integrates gravity, 3D angular torque, floor contact impulses, exponential ground drag, and an `isNaturallyStill` kinetic dampening gate to achieve stable resting on terrain.
@@ -47,7 +47,7 @@ Custom kinematic physics engine operating with zero external physics library dep
 ### D. Player & Input (`PlayerController`, `InputManager`)
 *   `InputManager`: Captures raw keyboard/mouse events and mouse movement delta vectors.
 *   `PlayerController`: Central player entity driving velocity, jumps, slashes, wall movement, sliding, and abilities.
-*   **Procedural Character Kinematics & Posture:** Dynamic avatar kinematics featuring speed-adaptive sprint diving, strafe banking, jump-crouch anticipation, and smooth lean transitions (`animLerpRate`).
+*   **Procedural Character Kinematics & Posture:** `PlayerController.updatePosture()` computes surface-aware `posturePitch`, `postureRoll`, and `posturePivotLiftY` synchronized directly with `playerOBB`, while `animate()` tracks smoothed surface normals (`visualGroundNormal`, `visualCeilNormal`) so the third-person mesh rests flush above sloped ramps and beneath flat/sloped ceiling planes without visual gaps or snapping.
 *   **Universal Dynamic Camera Tilt & FOV Warping:** Procedural camera roll based on surface normals during slide, wall-run, and wall-slide maneuvers, accompanied by speed-adaptive FOV dilation (80° to 95°).
 *   **Third-Person Action Camera System:** Over-the-shoulder perspective (2.8m camera distance, 1.0m height offset, 0.15m right offset) operating via post-physics camera decoupling. Executes obstruction-tracing raycasts (`cameraRaycaster`) from player center of mass to pull camera forward when walls intervene, restoring true physical camera coordinates post-render.
 *   **Holographic Player Avatar & Theme Shaders:** Renders the player mannequin in third-person view using a custom GLSL shader (`playerGlowMat`), generating theme-adaptive outer silhouette edge glows, directional scanlines, and Fresnel rim lighting.
@@ -62,9 +62,9 @@ A high-performance autonomous agent that simulates pro-player movement and comba
 
 ### F. AI System & EchoBot (`Enemy`, `EchoBot`)
 Manages bot behavior via a state machine (`ROAM`, `AGGRO`, `SEARCH`).
-*   **Scoped Virtual Context Manager (`EchoBot`):** Executes rival player AI using a virtual context wrapper (`scope()`) that redirects camera, input, and player targets, enabling EchoBots to execute high-speed player mechanics (wall-sprinting, blink teleports, gadget aiming, and melee slashes).
+*   **Scoped Virtual Context Manager (`EchoBot`):** Executes rival player AI using a virtual context wrapper (`scope()`) that redirects camera, input, and player targets, enabling EchoBots to execute full Player combat and traversal parity—including wall-sprints, counter-blinks, 3D Impulse windup trajectories, predicted gadget throws, Golden Blessing charges (6-miss cap), up to 3 extra lives, and 3.0s revive shields.
 *   **Score Siphoning:** EchoBots steal accumulated player points upon scoring fatalities, which can be fully reclaimed upon defeating them.
-*   **Logic LOD (Level of Detail):** Distance-based update throttling reduces AI logic frequency for distant entities while keeping physics integration active.
+*   **Instanced Bot Rendering (`BotInstancedRenderer`) & Logic LOD:** Standard enemy bodies, eyes, and `InstancedBufferGeometry` `LineSegments` outlines (preserving `60m–140m` distance LOD fades and theme colors) batch into shared GPU draw calls while special bots (`GOLDEN`, `ECHO`) and dying ragdoll corpses render individually. Distance-based update throttling reduces AI logic frequency for distant entities while keeping physics integration active.
 *   **Data Flow:** Enemies react to `PlayerController` position and query `SpatialHashGrid` for pathfinding and wall collision.
 
 ### G. Tactile Gadget System (`Projectile` & Loadout)
@@ -79,13 +79,15 @@ A high-fidelity ballistic and kinetic system with dynamically selectable loadout
 ### H. Visual Engine (Hybrid Object Pools & GPU Shaders)
 Performance-critical rendering architecture built with pre-allocated pools to ensure zero runtime memory allocation.
 *   **Fixed Pools:** `_particlePool`, `_trailPool`, `_ripplePool`, `_slashPool`, `_snowPool`, and `_leafPool` provide reusable mesh/sprite instances.
+*   **Static World & Overlay Batching (`buildStaticBatches`):** Instanced draw-call batching per `MapState` groups qualifying static `LevelBuilder` / `Decoration` boxes and theme overlays (borders, faint `boxEdgeLines`, Light ribbons/bows, Halloween stems and 4 pumpkin faces) while keeping invisible `BoxGeometry` colliders synced for raycasting and physics. Static blocks and obstacles run on optimized `MeshStandardMaterial` with `GROUND_Z_FIGHT_OFFSET` floor clearance.
+*   **Texel-Snapped 3-Cascade Hybrid Shadows & Halftone Dithering:** Pairs a light-space texel-snapped real-time Near cascade (`dirLight`, `±48m`, 5×5 Epanechnikov + tangential reconstruction) with a `2048×2048` texel-snapped static Mid cascade (`midShadowTarget`), a `4096×4096` static Far shadow map (`staticShadowTarget`, fast 5/9-tap `sampleMidFarCascade`), and a dedicated `512×512` player-locked micro-shadow pass (`playerShadowTarget`). Supports configurable halftone edge dithering across 4 patterns (`DOT GRID`, `HEX DOT GRID`, `DIAGONAL HATCH`, `CROSSHATCH`), solid shadow backing, opacity, and 75%-calibrated size sliders persisted under `nb_settings_v1`.
 *   **Procedural GLSL Shaders:**
-    *   *Skyboxes:* Camera-tracking sphere (`850m` radius) running dynamic horizon and celestial shaders tailored to each theme (cosmic nebulas, synthwave wireframe suns, dawn clouds, gnarled silhouettes).
-    *   *Triplanar Surfaces:* World-coordinate mapped shaders for floors and walls preventing texture stretching, seam gaps, and mirroring.
-    *   *Scale-Invariant Obstacles:* Local-dimension decorator shaders maintaining a constant border edge glow width regardless of scale or orientation.
+    *   *Skyboxes & IBL:* Camera-tracking sphere (`850m` radius) running dynamic horizon and celestial shaders tailored to each theme (cosmic nebulas, synthwave wireframe suns, dawn clouds, gnarled silhouettes), paired with on-demand PMREM radiance caching (`ensureNeonEnvMap()`).
+    *   *Triplanar Surfaces:* World-coordinate mapped GGX shaders for floors and walls preventing texture stretching, seam gaps, and mirroring.
+    *   *Scale-Invariant Obstacles:* Attribute/varying-driven decorator shaders maintaining constant border edge glow widths and per-block roughness/reflectance variation regardless of scale or instancing.
     *   *Procedural 3D Crescent Slashes:* Procedural 3D crescent moon ribbon geometries with sinusoidal width tapering, GPU arc-fading shaders, radial edge glow, and 7 randomized attack slant angles (`useDiverseSlashAngles`).
     *   *Tech-Glass & Avatar Shaders:* Four-pass tech glass materials (`glassBorderMat`, `glassFresnelMat`, `glassEnergyMat`, `glassTintedMat`) and theme-adaptive holographic character shaders (`playerGlowMat`).
-    *   *Aerodynamic Continuum Particles:* High-performance billboarded foliage and snow particles governed by continuous aerodynamic energy math ($E \in [0.0, 1.0]$), synthesizing tranquil drifting with dynamic glider swoops and spatial 3D wind sampling.
+    *   *Aerodynamic Continuum Particles:* High-performance billboarded foliage and snow particles governed by continuous aerodynamic energy math ($E \in [0.0, 1.0]$), hoisting matrix/color scratchpads and early-out `leafPattern` shader checks for zero per-frame allocations.
 
 ### I. Audio Engine (`AudioSys`)
 Fully procedural spatial sound synthesizer utilizing the Web Audio API. Zero external audio file overhead.
