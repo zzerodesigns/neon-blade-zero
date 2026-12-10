@@ -37,13 +37,13 @@
       window.BOOT_SETTINGS = {
         // --- APP RELEASE, IDENTITY & NOTICE (EDIT HERE FOR NEW RELEASES) ---
         appName: "Neon Blade: Melee Arena",
-        version: "v49.7.7",
-        versionName: "Shadow Precision, Instancing & Surface Contact",
+        version: "v49.7.7a",
+        versionName: "Shadow Precision, Instancing & Contact Stability",
         releaseNotice: `
           <span style="color: #33ccff;">Press <b>'3'</b></span> to change perspective.<br>
           <span style="color: #33ccff;">Type <b>'auto'</b></span> to enter Cinematic Mode.<br><br>
-          <span style="color: #00ffaa;">Shadow Precision, Instancing &amp; Surface Contact</span>: Upgraded hybrid shadows to a texel-snapped 3-cascade pipeline with a player micro-shadow pass, expanded halftone dither controls across 4 patterns, batched static world blocks and enemy outlines into instanced draws, and unified posture-synced ceiling OBB &amp; flush slope/wedge contact physics.<br><br>
-          <span style="font-size: 0.82em; color: #9ab0c4;">Performance &amp; Polish: Fixed static ground Z-fighting, tightened Mid/Far cascade PCF kernels, migrated static PBR blocks to MeshStandardMaterial, eliminated weather loop allocations &amp; duplicate leaf texture fetches, and hardened 3-way corner ceilings plus multi-pass opposing-slope V-wedge contact.</span>
+          <span style="color: #00ffaa;">Shadow Precision, Instancing &amp; Contact Stability</span>: Upgraded hybrid shadows to a texel-snapped 3-cascade pipeline with a player micro-shadow pass, expanded halftone dither controls across 4 patterns, batched static world blocks and enemy outlines into instanced draws, and unified posture-synced ceiling OBB &amp; flush third-person slope alignment.<br><br>
+          <span style="font-size: 0.82em; color: #9ab0c4;">Regression Fixes (a): Fixed MACHINA cylinder-cap spawn-under-floor &amp; distant kinematic filtering, eliminated ramp-crest launch downward snapping, smoothed slope U-turns, and restored rigid OBB slope resolution to stop 3-way ramp/wall intersection jitter &amp; snapping.</span>
         `,
 
         // Default map to load. Options: "HIGHLANDS", "TITAN", "TITAN_EX", "ARENA", "ARENA_EX", "CITADELS", "GYM", "MACHINA", "MAZE", etc.
@@ -28081,24 +28081,21 @@
                   )
                 ) {
                   if (_obbNormal.y > 0.7) {
-                    const cornerMargin = 0.3 * (Math.abs(_obbNormal.x) + Math.abs(_obbNormal.z));
-                    if (_obbDepth.value > cornerMargin) {
-                      camera.position.y += (_obbDepth.value - cornerMargin) / _obbNormal.y;
-                      this.onGround = true;
-                      this.groundNormal.copy(_obbNormal);
-                      this.groundContactMarginY = 0;
-                      if (_obbNormal.y >= 0.99) this.lastFlatSupportY = camera.position.y - 1.6;
-                      if (wall.isBot) {
-                        this.botGroundSupport = true;
-                        this.lastGroundHeight = camera.position.y - 1.5;
-                      }
-                      if (wall.mesh && wall.mesh.userData.isKinematic) {
-                        this.groundKinematic = wall.mesh.userData.kinematicRef;
-                      }
-                      this.velocity.y = 0;
-                      this.updatePlayerBox();
-                      break;
+                    camera.position.y += _obbDepth.value / _obbNormal.y;
+                    this.onGround = true;
+                    this.groundNormal.copy(_obbNormal);
+                    this.groundContactMarginY = 0;
+                    if (_obbNormal.y >= 0.99) this.lastFlatSupportY = camera.position.y - 1.6;
+                    if (wall.isBot) {
+                      this.botGroundSupport = true;
+                      this.lastGroundHeight = camera.position.y - 1.5;
                     }
+                    if (wall.mesh && wall.mesh.userData.isKinematic) {
+                      this.groundKinematic = wall.mesh.userData.kinematicRef;
+                    }
+                    this.velocity.y = 0;
+                    this.updatePlayerBox();
+                    break;
                   }
                 } else if (!collider && wall.box && this.playerBox.intersectsBox(wall.box)) {
                   const isOverPlatform = camera.position.x >= wall.box.min.x && camera.position.x <= wall.box.max.x &&
@@ -28576,14 +28573,15 @@
           const cgHeightPlayer = getGroundHeight(camera.position.x, camera.position.z, camera.position.y, false, _groundNormal);
           if (cgHeightPlayer > -500) {
             const vDotGround = this.velocity.dot(_groundNormal);
+            const isLaunchingOffSurface = vDotGround > 0.5 && (_groundNormal.y >= 0.99 || _groundNormal.y > this.groundNormal.y + 0.02);
             const isConvexCrestLaunch =
               _groundNormal.y >= 0.90 &&
-              this.groundNormal.y < 0.75 &&
-              this.groundNormal.dot(_groundNormal) < 0.80 &&
-              vDotGround > 2.0;
+              this.groundNormal.y < 0.95 &&
+              this.groundNormal.dot(_groundNormal) < 0.98 &&
+              vDotGround > 1.5;
             const stepUp = cgHeightPlayer - (camera.position.y - 1.6);
             const isAscendingOrPenetrating = stepUp > 0 && stepUp <= 0.45 && !this.wantsToJump && !isConvexCrestLaunch;
-            const isDescendingSlope = stepUp <= 0 && stepUp >= -0.55 && (wasOnGround || this.onGround) && this.groundNormal.y >= 0.70 && !this.wantsToJump && !isConvexCrestLaunch;
+            const isDescendingSlope = stepUp <= 0 && stepUp >= -0.55 && (wasOnGround || this.onGround) && this.groundNormal.y >= 0.70 && !this.wantsToJump && !isConvexCrestLaunch && !isLaunchingOffSurface;
 
             const isClimbingWall = (this.wasWallSliding || this.wasWallSprinting) && this.velocity.y > 0 && Math.abs(this.lastWallContactNormal.y) < 0.15;
             if (!isClimbingWall && (isAscendingOrPenetrating || isDescendingSlope) && !this.isWallSliding && !this.isWallSprinting && !this.isCeilingSliding && !this.isCeilingSprinting && !this.wasCeilingSliding && !this.wasCeilingSprinting) {
@@ -28947,12 +28945,6 @@
               this.wasWallSprinting || canWallSlideFromSurface(inwardSpeed, horizSpeed);
             this.updatePlayerBox();
             _playerQueryBox.copy(this.playerBox);
-            if (this.wasInSlopeWedge) {
-              _playerQueryBox.min.x -= 0.08;
-              _playerQueryBox.max.x += 0.08;
-              _playerQueryBox.min.z -= 0.08;
-              _playerQueryBox.max.z += 0.08;
-            }
             if (this.playerOBB) {
               _playerQueryBox.union(this.playerOBB.getBoundingBox(_playerObbBox));
             }
@@ -28989,79 +28981,8 @@
               }
             }
 
-            let isSlopeWedge = false;
-            _wedgeSumNormal.set(0, 0, 0);
-            if (collisions.length >= 2) {
-              _wedgeCheckBox.copy(this.playerBox);
-              if (this.wasInSlopeWedge) {
-                _wedgeCheckBox.min.x -= 0.08;
-                _wedgeCheckBox.max.x += 0.08;
-                _wedgeCheckBox.min.z -= 0.08;
-                _wedgeCheckBox.max.z += 0.08;
-              }
-              let wedgeCount = 0;
-              const recordWedgeNormal = (nx, ny, nz) => {
-                if (wedgeCount >= _wedgeContactNormals.length) {
-                  _wedgeContactNormals.push(new THREE.Vector3());
-                }
-                _wedgeContactNormals[wedgeCount++].set(nx, ny, nz);
-              };
-              for (let i = 0; i < collisions.length; i++) {
-                const wall = collisions[i];
-                if (!wall || wall.isBot) continue;
-                const ud = wall.mesh && wall.mesh.userData;
-                if (ud && (ud.projectile || ud.isFloor || ud.isHollowBox || ud.isBot)) continue;
-                const collider = (ud && (ud.collider || ud.cylinderCollider || ud.obb)) || wall.collider;
-                if (collider && collider.intersectsBox3) {
-                  if (collider.intersectsBox3(_wedgeCheckBox, _obbNormal, _obbDepth)) {
-                    if (_obbNormal.y >= 0.15 && _obbNormal.y < 0.999) {
-                      recordWedgeNormal(_obbNormal.x, _obbNormal.y, _obbNormal.z);
-                    } else if (_obbNormal.y >= -0.25 && _obbNormal.y < 0.15) {
-                      if (!this.wasInSlopeWedge || collider.intersectsBox3(this.playerBox, _ceilTestNormal, _ceilTestDepth)) {
-                        const wn = this.wasInSlopeWedge ? _ceilTestNormal : _obbNormal;
-                        if (wn.y >= -0.25 && wn.y < 0.15) recordWedgeNormal(wn.x, wn.y, wn.z);
-                      }
-                    }
-                  }
-                } else if (wall.box && this.playerBox.intersectsBox(wall.box)) {
-                  const overlapX = Math.min(this.playerBox.max.x - wall.box.min.x, wall.box.max.x - this.playerBox.min.x);
-                  const overlapY = Math.min(this.playerBox.max.y - wall.box.min.y, wall.box.max.y - this.playerBox.min.y);
-                  const overlapZ = Math.min(this.playerBox.max.z - wall.box.min.z, wall.box.max.z - this.playerBox.min.z);
-                  if (overlapY > 0.1 && (overlapX < overlapY || overlapZ < overlapY)) {
-                    if (overlapX < overlapZ) {
-                      const cx = (wall.box.min.x + wall.box.max.x) * 0.5;
-                      recordWedgeNormal(camera.position.x < cx ? -1 : 1, 0, 0);
-                    } else {
-                      const cz = (wall.box.min.z + wall.box.max.z) * 0.5;
-                      recordWedgeNormal(0, 0, camera.position.z < cz ? -1 : 1);
-                    }
-                  }
-                }
-              }
-              for (let a = 0; a < wedgeCount; a++) {
-                const na = _wedgeContactNormals[a];
-                let hasOpposing = false;
-                for (let b = 0; b < wedgeCount; b++) {
-                  if (a === b) continue;
-                  const nb = _wedgeContactNormals[b];
-                  if ((na.y >= 0.15 || nb.y >= 0.15) && (na.x * nb.x + na.z * nb.z < -0.1)) {
-                    hasOpposing = true;
-                    break;
-                  }
-                }
-                if (hasOpposing) {
-                  isSlopeWedge = true;
-                  if (na.y >= 0.15) _wedgeSumNormal.add(na);
-                }
-              }
-            }
-
-            const wedgePasses = isSlopeWedge ? 3 : 1;
-            let resolvedSlopeWedge = false;
-            for (let wedgePass = 0; wedgePass < wedgePasses; wedgePass++) {
             for (let i = 0; i < collisions.length; i++) {
               const wall = collisions[i];
-              if (wedgePass > 0 && wall.isBot) continue;
               if (wall.mesh && wall.mesh.userData && wall.mesh.userData.projectile) continue;
               if (wall.mesh.userData.isFloor) continue;
 
@@ -29391,33 +29312,21 @@
                     let obbPreHorizSpeed = 0;
                     let obbPreInwardSpeed = 0;
                     if (_obbNormal.y >= 0.70) {
-                      const isConvexObbCrestLaunch =
-                        _obbNormal.y >= 0.90 &&
-                        this.groundNormal.y < 0.75 &&
-                        this.groundNormal.dot(_obbNormal) < 0.80 &&
-                        this.velocity.dot(_obbNormal) > 2.0;
-                      if (!isConvexObbCrestLaunch) {
-                        const cornerMargin = (isSlopeWedge || _obbNormal.y >= 0.999) ? 0 : (0.3 * (Math.abs(_obbNormal.x) + Math.abs(_obbNormal.z)));
-                        if (_obbDepth.value > cornerMargin) {
-                          _obbDepth.value -= cornerMargin;
-                          camera.position.y += _obbDepth.value / _obbNormal.y;
-                          if (isSlopeWedge) resolvedSlopeWedge = true;
-                          if (!this.isWallSliding && !this.isWallSprinting) {
-                            this.onGround = true;
-                            floorSupportY = Math.max(floorSupportY, camera.position.y - 1.6);
-                            this.groundNormal.copy(_obbNormal);
-                            this.groundContactMarginY = 0;
-                            if (_obbNormal.y >= 0.99) this.lastFlatSupportY = camera.position.y - 1.6;
-                            this.lastGroundHeight = camera.position.y - 1.5;
-                          }
-                          if (_obbNormal.y > 0.7 && wall.mesh && wall.mesh.userData.isKinematic) {
-                            this.groundKinematic = wall.mesh.userData.kinematicRef;
-                          }
-                          // Add subtle ground banking tilt
-                          if (this.isSliding) {
-                            this.wallSlideTilt = -bank * (wallTiltAmount * 0.5);
-                          }
-                        }
+                      camera.position.y += _obbDepth.value / _obbNormal.y;
+                      if (!this.isWallSliding && !this.isWallSprinting) {
+                        this.onGround = true;
+                        floorSupportY = Math.max(floorSupportY, camera.position.y - 1.6);
+                        this.groundNormal.copy(_obbNormal);
+                        this.groundContactMarginY = 0;
+                        if (_obbNormal.y >= 0.99) this.lastFlatSupportY = camera.position.y - 1.6;
+                        this.lastGroundHeight = camera.position.y - 1.5;
+                      }
+                      if (_obbNormal.y > 0.7 && wall.mesh && wall.mesh.userData.isKinematic) {
+                        this.groundKinematic = wall.mesh.userData.kinematicRef;
+                      }
+                      // Add subtle ground banking tilt
+                      if (this.isSliding) {
+                        this.wallSlideTilt = -bank * (wallTiltAmount * 0.5);
                       }
                     } else if (_obbNormal.y >= 0.15) {
                       const isOnWalkableFloor = (wasOnGround || this.onGround) && this.groundNormal.y >= 0.70;
@@ -29467,15 +29376,12 @@
                         }
                       }
 
-                      if ((isOnWalkableFloor && !isEngagingSlope && !isSlopeWedge) || (!isOnWalkableFloor && hasCeilingPinch)) {
+                      if ((isOnWalkableFloor && !isEngagingSlope) || (!isOnWalkableFloor && hasCeilingPinch)) {
                         let pushNx = nxH;
                         let pushNz = nzH;
                         let pushDepth = horizLen > 0.0001 ? _obbDepth.value / horizLen : _obbDepth.value;
                         if (!isOnWalkableFloor) {
-                          const cornerMargin = isSlopeWedge ? 0 : (0.3 * (Math.abs(_obbNormal.x) + Math.abs(_obbNormal.z)));
-                          pushDepth = _obbDepth.value > cornerMargin
-                            ? ((_obbDepth.value - cornerMargin) / Math.max(0.35, horizLen))
-                            : 0;
+                          pushDepth = _obbDepth.value / Math.max(0.35, horizLen);
                         } else if (wall.mesh && wall.mesh.userData && wall.mesh.userData._didSlopeOverride && wall.mesh.userData._preOverrideNormal) {
                           const preN = wall.mesh.userData._preOverrideNormal;
                           const preHorizLen = Math.hypot(preN.x, preN.z);
@@ -29499,32 +29405,27 @@
                           }
                         }
                       } else {
-                        const cornerMargin = isSlopeWedge ? 0 : (0.3 * (Math.abs(_obbNormal.x) + Math.abs(_obbNormal.z)));
-                        if (_obbDepth.value > cornerMargin) {
-                          _obbDepth.value -= cornerMargin;
-                          camera.position.addScaledVector(_obbNormal, _obbDepth.value);
-                          if (isSlopeWedge) resolvedSlopeWedge = true;
-                          if (!this.isWallSliding && !this.isWallSprinting) {
-                            this.onGround = true;
-                            floorSupportY = Math.max(floorSupportY, camera.position.y - 1.6);
-                            this.groundNormal.copy(_obbNormal);
-                            this.groundContactMarginY = 0;
-                            this.lastGroundHeight = camera.position.y - 1.5;
-                          }
-                          const speedBefore = Math.hypot(this.velocity.x, this.velocity.y, this.velocity.z);
-                          const dot = this.velocity.dot(_obbNormal);
-                          if (dot < 0) {
-                            this.velocity.addScaledVector(_obbNormal, -dot);
-                            if (this.isSliding) {
-                              const tanSpeed = Math.hypot(this.velocity.x, this.velocity.y, this.velocity.z);
-                              if (tanSpeed > 0.001 && tanSpeed < speedBefore) {
-                                this.velocity.multiplyScalar(speedBefore / tanSpeed);
-                              }
+                        camera.position.addScaledVector(_obbNormal, _obbDepth.value);
+                        if (!this.isWallSliding && !this.isWallSprinting) {
+                          this.onGround = true;
+                          floorSupportY = Math.max(floorSupportY, camera.position.y - 1.6);
+                          this.groundNormal.copy(_obbNormal);
+                          this.groundContactMarginY = 0;
+                          this.lastGroundHeight = camera.position.y - 1.5;
+                        }
+                        const speedBefore = Math.hypot(this.velocity.x, this.velocity.y, this.velocity.z);
+                        const dot = this.velocity.dot(_obbNormal);
+                        if (dot < 0) {
+                          this.velocity.addScaledVector(_obbNormal, -dot);
+                          if (this.isSliding) {
+                            const tanSpeed = Math.hypot(this.velocity.x, this.velocity.y, this.velocity.z);
+                            if (tanSpeed > 0.001 && tanSpeed < speedBefore) {
+                              this.velocity.multiplyScalar(speedBefore / tanSpeed);
                             }
                           }
-                          if (this.isSliding) {
-                            this.wallSlideTilt = -bank * (wallTiltAmount * 0.5);
-                          }
+                        }
+                        if (this.isSliding) {
+                          this.wallSlideTilt = -bank * (wallTiltAmount * 0.5);
                         }
                       }
                     } else {
@@ -29605,11 +29506,11 @@
                       this.lastWallContactTime = performance.now();
 
                       // Dynamic ramp-to-wall handoff: permit entry if contact normal is lateral (|n_y| < 0.30)
-                      if (!isSlopeWedge && InputManager.keys.c && canWallSlideFromSurface(obbPreInwardSpeed, obbPreHorizSpeed)) {
+                      if (InputManager.keys.c && canWallSlideFromSurface(obbPreInwardSpeed, obbPreHorizSpeed)) {
                         this.isWallSliding = true;
                         this.onGround = false;
                         this.wallSlideTilt = -bank * wallTiltAmount;
-                      } else if (!isSlopeWedge && InputManager.keys.shift && isMoving && canWallSprintFromSurface(obbPreInwardSpeed, obbPreHorizSpeed)) {
+                      } else if (InputManager.keys.shift && isMoving && canWallSprintFromSurface(obbPreInwardSpeed, obbPreHorizSpeed)) {
                         this.isWallSprinting = true;
                         this.onGround = false;
                         this.wallSlideTilt = -bank * wallTiltAmount;
@@ -29707,11 +29608,7 @@
                 }
               }
             }
-            }
-            this.wasInSlopeWedge = isSlopeWedge && resolvedSlopeWedge;
-            if (this.wasInSlopeWedge && _wedgeSumNormal.lengthSq() > 0.01 && !this.isWallSliding && !this.isWallSprinting) {
-              this.groundNormal.copy(_wedgeSumNormal).normalize();
-            }
+            this.wasInSlopeWedge = false;
           } else {
             this.wasInSlopeWedge = false;
           }
@@ -29760,8 +29657,7 @@
               const collider = (ud && (ud.collider || ud.cylinderCollider || ud.obb)) || wall.collider;
               if (!collider || !collider.intersectsBox3) continue;
               if (collider.intersectsBox3(_slopeSnapBox, _obbNormal, _obbDepth)) {
-                const cornerMargin = 0.3 * (Math.abs(_obbNormal.x) + Math.abs(_obbNormal.z));
-                const gap = 0.25 - (_obbDepth.value - cornerMargin);
+                const gap = 0.25 - _obbDepth.value;
                 if (
                   _obbNormal.y >= 0.15 &&
                   _obbNormal.y < 0.70 &&
@@ -29788,8 +29684,7 @@
                 const collider = (ud && (ud.collider || ud.cylinderCollider || ud.obb)) || wall.collider;
                 if (!collider || !collider.intersectsBox3) continue;
                 if (collider.intersectsBox3(_slopeSnapBox, _obbNormal, _obbDepth)) {
-                  const cornerMargin = 0.3 * (Math.abs(_obbNormal.x) + Math.abs(_obbNormal.z));
-                  const gap = 0.25 - (_obbDepth.value - cornerMargin);
+                  const gap = 0.25 - _obbDepth.value;
                   if (
                     _obbNormal.y >= 0.15 &&
                     _obbNormal.y < 0.70 &&
@@ -49249,7 +49144,8 @@
                 const maxPen = Math.max(0.0, pen_0, pen_1, pen_2, pen_3);
 
                 if (norm.y >= 0.70) {
-                  targetPivotOffsetY = (maxPen / norm.y) + 0.005;
+                  const boxCornerLift = halfW * Math.abs(norm.x) + halfD * Math.abs(norm.z);
+                  targetPivotOffsetY = (Math.max(0.0, maxPen - boxCornerLift) / norm.y) + 0.005;
                 } else {
                   // On steep faces (trapezoids / steep polyhedra), blend clearance push direction from +Y toward norm
                   // so corners clear the sloped wall outward rather than dividing by small norm.y and lifting vertically
